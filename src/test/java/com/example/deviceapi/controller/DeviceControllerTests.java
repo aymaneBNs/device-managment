@@ -36,10 +36,23 @@ class DeviceControllerTests {
         repository.deleteAll();
     }
 
+    @Test
+    void apiDocsAreGroupedByVersion() throws Exception {
+        mockMvc.perform(get("/v3/api-docs/v1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.info.version").value("v1"))
+                .andExpect(jsonPath("$.paths['/api/v1/devices']").exists());
+    }
+
+    @Test
+    void unversionedPathIsNotAvailable() throws Exception {
+        mockMvc.perform(get("/devices")).andExpect(status().isNotFound());
+    }
+
     // Creation Tests
     @Test
     void createShouldReturnDeviceWithCreationTime() throws Exception {
-        mockMvc.perform(post("/devices").contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post("/api/v1/devices").contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name": "Pixel", "brand": "Google", "state": "AVAILABLE"}
                                 """))
@@ -51,7 +64,7 @@ class DeviceControllerTests {
 
     @Test
     void createShouldReturnProperErrorOnMissingBrandParam() throws Exception {
-        mockMvc.perform(post("/devices").contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post("/api/v1/devices").contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name": " ", "state": "BROKEN"}
                                 """))
@@ -64,14 +77,14 @@ class DeviceControllerTests {
     void getReturnsDevice() throws Exception {
         Device device = save("Pixel", "Google", DeviceState.AVAILABLE);
 
-        mockMvc.perform(get("/devices/{id}", device.getId()))
+        mockMvc.perform(get("/api/v1/devices/{id}", device.getId()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Pixel"));
     }
 
     @Test
     void getReturns404ForUnknownDevice() throws Exception {
-        mockMvc.perform(get("/devices/{id}", UUID.randomUUID()))
+        mockMvc.perform(get("/api/v1/devices/{id}", UUID.randomUUID()))
                 .andExpect(status().isNotFound());
     }
 
@@ -82,7 +95,7 @@ class DeviceControllerTests {
             save("Device " + i, "Acme", DeviceState.AVAILABLE);
         }
 
-        mockMvc.perform(get("/devices").param("size", "10"))
+        mockMvc.perform(get("/api/v1/devices").param("size", "10"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(10)))
                 .andExpect(jsonPath("$.page.totalElements").value(25));
@@ -94,7 +107,7 @@ class DeviceControllerTests {
             save("Device " + i, "Acme", DeviceState.AVAILABLE);
         }
 
-        mockMvc.perform(get("/devices").param("page", "2").param("size", "10"))
+        mockMvc.perform(get("/api/v1/devices").param("page", "2").param("size", "10"))
                 .andExpect(jsonPath("$.content", hasSize(5)))
                 .andExpect(jsonPath("$.page.number").value(2));
     }
@@ -105,7 +118,7 @@ class DeviceControllerTests {
         save("Charlie", "Acme", DeviceState.AVAILABLE);
         save("Bravo", "Acme", DeviceState.AVAILABLE);
 
-        mockMvc.perform(get("/devices"))
+        mockMvc.perform(get("/api/v1/devices"))
                 .andExpect(jsonPath("$.content[0].name").value("Charlie"))
                 .andExpect(jsonPath("$.content[2].name").value("Alpha"));
     }
@@ -115,13 +128,13 @@ class DeviceControllerTests {
         save("Alpha", "Acme", DeviceState.AVAILABLE);
         save("Bravo", "Zeta", DeviceState.AVAILABLE);
 
-        mockMvc.perform(get("/devices").param("sortBy", "brand"))
+        mockMvc.perform(get("/api/v1/devices").param("sortBy", "brand"))
                 .andExpect(jsonPath("$.content[0].brand").value("Zeta"));
     }
 
     @Test
     void listRejectsInvalidSortField() throws Exception {
-        mockMvc.perform(get("/devices").param("sortBy", "password")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v1/devices").param("sortBy", "password")).andExpect(status().isBadRequest());
     }
 
     @Test
@@ -129,7 +142,7 @@ class DeviceControllerTests {
         save("Pixel", "Google", DeviceState.AVAILABLE);
         save("Galaxy", "Samsung", DeviceState.AVAILABLE);
 
-        mockMvc.perform(get("/devices").param("brand", "Google"))
+        mockMvc.perform(get("/api/v1/devices").param("brand", "Google"))
                 .andExpect(jsonPath("$.content", hasSize(1)))
                 .andExpect(jsonPath("$.content[0].name").value("Pixel"));
     }
@@ -139,7 +152,7 @@ class DeviceControllerTests {
         save("Pixel", "Google", DeviceState.AVAILABLE);
         save("Galaxy", "Samsung", DeviceState.IN_USE);
 
-        mockMvc.perform(get("/devices").param("state", "IN_USE"))
+        mockMvc.perform(get("/api/v1/devices").param("state", "IN_USE"))
                 .andExpect(jsonPath("$.content", hasSize(1)))
                 .andExpect(jsonPath("$.content[0].name").value("Galaxy"));
     }
@@ -150,7 +163,7 @@ class DeviceControllerTests {
     void updateShouldNeverChangeCreationTime() throws Exception {
         Device device = save("Pixel", "Google", DeviceState.AVAILABLE);
 
-        mockMvc.perform(patch("/devices/{id}", device.getId()).contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(patch("/api/v1/devices/{id}", device.getId()).contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name": "Pixel 9", "brand": "Google", "state": "AVAILABLE"}
                                 """))
@@ -163,7 +176,7 @@ class DeviceControllerTests {
     void partialUpdateKeepsOtherFieldsIntact() throws Exception {
         Device device = save("Pixel", "Google", DeviceState.AVAILABLE);
 
-        mockMvc.perform(patch("/devices/{id}", device.getId()).contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(patch("/api/v1/devices/{id}", device.getId()).contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"state": "INACTIVE"}
                                 """))
@@ -175,7 +188,7 @@ class DeviceControllerTests {
 
     @Test
     void updateReturnsHttp404ForUnknownDevice() throws Exception {
-        mockMvc.perform(patch("/devices/{id}", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(patch("/api/v1/devices/{id}", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name": "Pixel", "brand": "Google", "state": "AVAILABLE"}
                                 """))
@@ -186,7 +199,7 @@ class DeviceControllerTests {
     void updateCannotBeDoneForDeviceInUse() throws Exception {
         Device device = save("Pixel", "Google", DeviceState.IN_USE);
 
-        mockMvc.perform(patch("/devices/{id}", device.getId()).contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(patch("/api/v1/devices/{id}", device.getId()).contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name": "Other"}
                                 """))
@@ -200,15 +213,15 @@ class DeviceControllerTests {
     void deleteRemovesDevice() throws Exception {
         Device device = save("Pixel", "Google", DeviceState.AVAILABLE);
 
-        mockMvc.perform(delete("/devices/{id}", device.getId()))
+        mockMvc.perform(delete("/api/v1/devices/{id}", device.getId()))
                 .andExpect(status().isNoContent());
-        mockMvc.perform(get("/devices/{id}", device.getId()))
+        mockMvc.perform(get("/api/v1/devices/{id}", device.getId()))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void deleteReturns404ForUnknownDevice() throws Exception {
-        mockMvc.perform(delete("/devices/{id}", UUID.randomUUID()))
+        mockMvc.perform(delete("/api/v1/devices/{id}", UUID.randomUUID()))
                 .andExpect(status().isNotFound());
     }
 
@@ -216,7 +229,7 @@ class DeviceControllerTests {
     void deleteRejectsDeviceInUse() throws Exception {
         Device device = save("Pixel", "Google", DeviceState.IN_USE);
 
-        mockMvc.perform(delete("/devices/{id}", device.getId()))
+        mockMvc.perform(delete("/api/v1/devices/{id}", device.getId()))
                 .andExpect(status().isConflict());
     }
 

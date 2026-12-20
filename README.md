@@ -17,7 +17,7 @@ docker compose up --build
 ```
 - API: http://localhost:8080
 - Swagger UI: http://localhost:8080/swagger-ui.html
-- OpenAPI JSON: http://localhost:8080/v3/api-docs
+- OpenAPI JSON (v1): http://localhost:8080/v3/api-docs/v1
 - Health: http://localhost:8080/actuator/health
 
 ## Run locally (database in Docker, app via Maven)
@@ -25,6 +25,18 @@ docker compose up --build
 docker compose up -d postgres
 mvn spring-boot:run
 ```
+
+## API versioning
+All endpoints live under a version prefix: `/api/v1/devices`. The health endpoint
+(`/actuator/health`) is for operations and is not versioned.
+
+**Adding v2**
+1. Create `DeviceControllerV2` in the `controller` package, mapped to `/api/v2/devices` (and a `dto/v2`
+   package if the shape changes). The service layer is shared.
+2. Add an `apiV2()` bean next to `apiV1()` in `OpenApiConfig`, which gives Swagger a second version.
+3. Add tests for the new version and keep the `v1` tests running.
+
+Swagger UI has a version selector, and each version has its own document, for example `/v3/api-docs/v1`.
 
 ## Tests
 The integration tests use the real PostgreSQL from Compose, so start it first:
@@ -50,12 +62,10 @@ mvn test
 > inventing a user and role model would add code the task does not ask for. **We do not expose this
 > service publicly as is.**
 
-### Known gaps and what production would add
+### Known gaps
 
 - **Authentication and authorization**: OAuth2 / JWT through Spring Security as a resource server, with
   roles (for example read-only versus manage devices).
 - **Rate limiting** and request size limits .
-- **Swagger UI and `/v3/api-docs`** are enabled everywhere; disable them in production
-  (`springdoc.swagger-ui.enabled=false`, `springdoc.api-docs.enabled=false`).
 - **Schema management**: Hibernate `ddl-auto=update` is used for convenience; versioned migrations
   (Flyway or Liquibase) are the good option for production.

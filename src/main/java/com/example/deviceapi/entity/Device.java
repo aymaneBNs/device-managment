@@ -28,7 +28,7 @@ import lombok.Setter;
 @Setter
 @Builder
 @AllArgsConstructor
-@NoArgsConstructor(access = AccessLevel.PROTECTED) // required by JPA
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Device {
 
     @Id
