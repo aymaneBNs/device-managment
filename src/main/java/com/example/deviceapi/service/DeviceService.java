@@ -31,7 +31,7 @@ public class DeviceService {
                 .name(request.name())
                 .brand(request.brand())
                 .state(request.state())
-                .creationTime(Instant.now())  // no timeZone requirement it will use the server time zone
+                .creationTime(Instant.now())  // we use UTC here
                 .build());
         log.info("Device created: id={}, state={}", device.getId(), device.getState());
         return device;
@@ -76,7 +76,8 @@ public class DeviceService {
         if (request.state() != null) {
             device.setState(request.state());
         }
-        log.info("Device updated: id={}, changed fields={}", id, changedFields(nameChanges, brandChanges, stateChanges));
+        log.info("Device updated: id={}, changed fields={}", id,
+                changedFields(nameChanges, brandChanges, stateChanges));
         return device;
     }
 

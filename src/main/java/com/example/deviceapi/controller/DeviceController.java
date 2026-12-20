@@ -40,7 +40,8 @@ public class DeviceController {
 
     @Operation(summary = "Create a device")
     @ApiResponse(responseCode = "201", description = "Device created")
-    @ApiResponse(responseCode = "400", description = "Invalid request: blank name or brand, missing or unknown state, or unreadable body")
+    @ApiResponse(responseCode = "400",
+            description = "Invalid request: blank name or brand, missing or unknown state, or unreadable body")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public DeviceResponse create(@Valid @RequestBody DeviceRequest request) {
@@ -55,13 +56,13 @@ public class DeviceController {
         return DeviceResponse.createFrom(service.get(id));
     }
 
-
-    @Operation(summary =  "List devices, you can filter by brand and/or state if provided",
+    @Operation(summary = "List devices, you can filter by brand and/or state if provided",
             description = "Paged and sorted in descending order. " +
                           "page starts at 0, size can be passed but also configured by default to 10, max 100 , " +
                           "sortBy value can be passed but the default value is by device name.")
     @ApiResponse(responseCode = "200", description = "Page of devices")
-    @ApiResponse(responseCode = "400", description = "Invalid sortBy, it must be one of name, brand, state, creationTime")
+    @ApiResponse(responseCode = "400",
+            description = "Invalid sortBy, it must be one of name, brand, state, creationTime")
     @GetMapping
     public Page<DeviceResponse> list(@RequestParam(required = false) String brand,
                                      @RequestParam(required = false) DeviceState state,

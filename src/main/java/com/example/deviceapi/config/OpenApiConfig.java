@@ -5,7 +5,7 @@ import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-// wen have one Swagger group per API version, a new version is one more bean next to apiV1
+// we have one Swagger group per API version, a new version is one more bean next to apiV1
 @Configuration
 public class OpenApiConfig {
 

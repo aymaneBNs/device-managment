@@ -36,7 +36,8 @@ class DeviceServiceTest {
         Device device = storedDevice(DeviceState.AVAILABLE);
         Instant createdAt = device.getCreationTime();
 
-        Device updated = service.update(device.getId(), new DeviceRequestUpdate("Pixel 9", "Alphabet", DeviceState.INACTIVE));
+        Device updated = service.update(device.getId(),
+                new DeviceRequestUpdate("Pixel 9", "Alphabet", DeviceState.INACTIVE));
 
         assertThat(updated.getName()).isEqualTo("Pixel 9");
         assertThat(updated.getBrand()).isEqualTo("Alphabet");
@@ -122,8 +123,6 @@ class DeviceServiceTest {
         assertThatThrownBy(() -> service.delete(id)).isInstanceOf(DeviceNotFoundException.class);
         verify(repository, never()).delete(any());
     }
-
-
 
     private Device storedDevice(DeviceState state) {
         Device device = Device.builder()

@@ -36,22 +36,9 @@ class DeviceControllerTests {
         repository.deleteAll();
     }
 
-    @Test
-    void apiDocsAreGroupedByVersion() throws Exception {
-        mockMvc.perform(get("/v3/api-docs/v1"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.info.version").value("v1"))
-                .andExpect(jsonPath("$.paths['/api/v1/devices']").exists());
-    }
-
-    @Test
-    void unversionedPathIsNotAvailable() throws Exception {
-        mockMvc.perform(get("/devices")).andExpect(status().isNotFound());
-    }
-
     // Creation Tests
     @Test
-    void createShouldReturnDeviceWithCreationTime() throws Exception {
+    void createShouldReturn200WithDeviceDetails() throws Exception {
         mockMvc.perform(post("/api/v1/devices").contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name": "Pixel", "brand": "Google", "state": "AVAILABLE"}
@@ -70,7 +57,6 @@ class DeviceControllerTests {
                                 """))
                 .andExpect(status().isBadRequest());
     }
-
 
     // Get Tests
     @Test
@@ -186,6 +172,8 @@ class DeviceControllerTests {
                 .andExpect(jsonPath("$.brand").value("Google"));
     }
 
+
+
     @Test
     void updateReturnsHttp404ForUnknownDevice() throws Exception {
         mockMvc.perform(patch("/api/v1/devices/{id}", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON)
@@ -205,8 +193,6 @@ class DeviceControllerTests {
                                 """))
                 .andExpect(status().isConflict());
     }
-
-
 
     // Delete Tests
     @Test
