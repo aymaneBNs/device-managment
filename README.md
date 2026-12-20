@@ -47,7 +47,7 @@ mvn test
 > [!IMPORTANT]
 > **No authentication or authorization is implemented.** Anyone who can reach the API can read,
 > change and delete devices. This is a conscious decision: the requirements do not mention it, and
-> inventing a user and role model would add code the task does not ask for. **Do not expose this
+> inventing a user and role model would add code the task does not ask for. **We do not expose this
 > service publicly as is.**
 
 ### Known gaps and what production would add
