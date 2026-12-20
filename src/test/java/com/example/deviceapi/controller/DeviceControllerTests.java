@@ -81,7 +81,7 @@ class DeviceControllerTests {
             save("Device " + i, "Acme", DeviceState.AVAILABLE);
         }
 
-        mockMvc.perform(get("/api/v1/devices").param("size", "10"))
+        mockMvc.perform(get("/api/v1/devices"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(10)))
                 .andExpect(jsonPath("$.page.totalElements").value(25));
