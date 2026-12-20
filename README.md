@@ -69,3 +69,4 @@ mvn test
 - **Rate limiting** and request size limits .
 - **Schema management**: Hibernate `ddl-auto=update` is used for convenience; versioned migrations
   (Flyway or Liquibase) are the good option for production.
+- **Prod Monitoring**: before going to production, its good to introduce a proper monitoring, and health alerting using Otel or Prometheus.
