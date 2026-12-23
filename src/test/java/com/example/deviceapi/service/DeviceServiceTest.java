@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.example.deviceapi.dto.DeviceRequest;
 import com.example.deviceapi.dto.DeviceRequestUpdate;
 import com.example.deviceapi.entity.Device;
 import com.example.deviceapi.entity.DeviceState;
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class DeviceServiceTest {
@@ -32,11 +34,11 @@ class DeviceServiceTest {
     private DeviceService service;
 
     @Test
-    void updateChangesAllFieldsAndKeepsCreationTime() {
+    void patchChangesAllFieldsAndKeepsCreationTime() {
         Device device = storedDevice(DeviceState.AVAILABLE);
         Instant createdAt = device.getCreationTime();
 
-        Device updated = service.update(device.getId(),
+        Device updated = service.patch(device.getId(),
                 new DeviceRequestUpdate("Pixel 9", "Alphabet", DeviceState.INACTIVE));
 
         assertThat(updated.getName()).isEqualTo("Pixel 9");
@@ -49,7 +51,7 @@ class DeviceServiceTest {
     void updateOnlyChangesTheFieldsThatAreSent() {
         Device device = storedDevice(DeviceState.AVAILABLE);
 
-        Device updated = service.update(device.getId(), new DeviceRequestUpdate("Pixel 9", null, null));
+        Device updated = service.patch(device.getId(), new DeviceRequestUpdate("Pixel 9", null, null));
 
         assertThat(updated.getName()).isEqualTo("Pixel 9");
         assertThat(updated.getBrand()).isEqualTo("Google");
@@ -69,7 +71,7 @@ class DeviceServiceTest {
         UUID id = UUID.randomUUID();
         when(repository.findById(id)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.update(id, new DeviceRequestUpdate("Pixel", null, null)))
+        assertThatThrownBy(() -> service.patch(id, new DeviceRequestUpdate("Pixel", null, null)))
                 .isInstanceOf(DeviceNotFoundException.class);
     }
 
@@ -77,7 +79,7 @@ class DeviceServiceTest {
     void updateCannotUpdateNameWhenDeviceIsInUse() {
         Device device = storedDevice(DeviceState.IN_USE);
 
-        assertThatThrownBy(() -> service.update(device.getId(), new DeviceRequestUpdate("Other", null, null)))
+        assertThatThrownBy(() -> service.patch(device.getId(), new DeviceRequestUpdate("Other", null, null)))
                 .isInstanceOf(DeviceConflictException.class);
     }
 
@@ -85,7 +87,7 @@ class DeviceServiceTest {
     void updateCannotUpdateBrandWhenDeviceIsInUse() {
         Device device = storedDevice(DeviceState.IN_USE);
 
-        assertThatThrownBy(() -> service.update(device.getId(), new DeviceRequestUpdate(null, "Samsung", null)))
+        assertThatThrownBy(() -> service.patch(device.getId(), new DeviceRequestUpdate(null, "Samsung", null)))
                 .isInstanceOf(DeviceConflictException.class);
     }
 
@@ -93,7 +95,7 @@ class DeviceServiceTest {
     void updateAllowsChangingTheStateOfDeviceInUse() {
         Device device = storedDevice(DeviceState.IN_USE);
 
-        Device updated = service.update(device.getId(), new DeviceRequestUpdate(null, null, DeviceState.AVAILABLE));
+        Device updated = service.patch(device.getId(), new DeviceRequestUpdate(null, null, DeviceState.AVAILABLE));
 
         assertThat(updated.getState()).isEqualTo(DeviceState.AVAILABLE);
     }
@@ -106,6 +108,7 @@ class DeviceServiceTest {
 
         verify(repository).delete(device);
     }
+
     @Test
     void deleteRejectsDeviceInUse() {
         Device device = storedDevice(DeviceState.IN_USE);
@@ -124,14 +127,46 @@ class DeviceServiceTest {
         verify(repository, never()).delete(any());
     }
 
+    @Test
+    void replaceOverwritesEveryField() {
+        Device device = storedDevice(DeviceState.AVAILABLE);
+
+        Device replaced = service.replace(device.getId(), new DeviceRequest("Pixel 9", "Alphabet", DeviceState.INACTIVE));
+
+        assertThat(replaced.getName()).isEqualTo("Pixel 9");
+        assertThat(replaced.getBrand()).isEqualTo("Alphabet");
+        assertThat(replaced.getState()).isEqualTo(DeviceState.INACTIVE);
+    }
+
+    @Test
+    void replaceCannotChangeNameOrBrandWhenDeviceIsInUse() {
+        Device device = storedDevice(DeviceState.IN_USE);
+
+        assertThatThrownBy(() -> service.replace(device.getId(), new DeviceRequest("Other", "Google", DeviceState.IN_USE)))
+                .isInstanceOf(DeviceConflictException.class);
+    }
+
+    @Test
+    void replaceAllowsChangingOnlyTheStateOfADeviceInUse() {
+        Device device = storedDevice(DeviceState.IN_USE);
+
+        Device replaced = service.replace(device.getId(), new DeviceRequest("Pixel", "Google", DeviceState.AVAILABLE));
+
+        assertThat(replaced.getState()).isEqualTo(DeviceState.AVAILABLE);
+    }
+
+    @Test
+    void replaceThrowsWhenDeviceDoesNotExist() {
+        UUID id = UUID.randomUUID();
+        when(repository.findById(id)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.replace(id, new DeviceRequest("Pixel", "Google", DeviceState.AVAILABLE)))
+                .isInstanceOf(DeviceNotFoundException.class);
+    }
+
     private Device storedDevice(DeviceState state) {
-        Device device = Device.builder()
-                .id(UUID.randomUUID())
-                .name("Pixel")
-                .brand("Google")
-                .state(state)
-                .creationTime(Instant.parse("2026-01-01T10:00:00Z"))
-                .build();
+        Device device = Device.create("Pixel", "Google", state);
+        ReflectionTestUtils.setField(device, "id", UUID.randomUUID());
         when(repository.findById(device.getId())).thenReturn(Optional.of(device));
         return device;
     }

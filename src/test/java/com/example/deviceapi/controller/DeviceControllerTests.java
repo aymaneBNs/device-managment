@@ -5,24 +5,22 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.deviceapi.entity.Device;
 import com.example.deviceapi.entity.DeviceState;
 import com.example.deviceapi.repository.DeviceRepository;
-import java.time.Instant;
+import com.example.deviceapi.support.IntegrationTest;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
-@SpringBootTest
-@AutoConfigureMockMvc
+@IntegrationTest
 class DeviceControllerTests {
 
     @Autowired
@@ -38,7 +36,7 @@ class DeviceControllerTests {
 
     // Creation Tests
     @Test
-    void createShouldReturn200WithDeviceDetails() throws Exception {
+    void createReturns201WithDeviceDetails() throws Exception {
         mockMvc.perform(post("/api/v1/devices").contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name": "Pixel", "brand": "Google", "state": "AVAILABLE"}
@@ -146,10 +144,10 @@ class DeviceControllerTests {
 
     // Update Tests
     @Test
-    void updateShouldNeverChangeCreationTime() throws Exception {
+    void putNeverChangesCreationTime() throws Exception {
         Device device = save("Pixel", "Google", DeviceState.AVAILABLE);
 
-        mockMvc.perform(patch("/api/v1/devices/{id}", device.getId()).contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(put("/api/v1/devices/{id}", device.getId()).contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name": "Pixel 9", "brand": "Google", "state": "AVAILABLE"}
                                 """))
@@ -159,7 +157,7 @@ class DeviceControllerTests {
     }
 
     @Test
-    void partialUpdateKeepsOtherFieldsIntact() throws Exception {
+    void patchKeepsOtherFieldsIntact() throws Exception {
         Device device = save("Pixel", "Google", DeviceState.AVAILABLE);
 
         mockMvc.perform(patch("/api/v1/devices/{id}", device.getId()).contentType(MediaType.APPLICATION_JSON)
@@ -175,8 +173,8 @@ class DeviceControllerTests {
 
 
     @Test
-    void updateReturnsHttp404ForUnknownDevice() throws Exception {
-        mockMvc.perform(patch("/api/v1/devices/{id}", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON)
+    void putReturns404ForUnknownDevice() throws Exception {
+        mockMvc.perform(put("/api/v1/devices/{id}", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name": "Pixel", "brand": "Google", "state": "AVAILABLE"}
                                 """))
@@ -184,7 +182,7 @@ class DeviceControllerTests {
     }
 
     @Test
-    void updateCannotBeDoneForDeviceInUse() throws Exception {
+    void patchCannotChangeNameOfDeviceInUse() throws Exception {
         Device device = save("Pixel", "Google", DeviceState.IN_USE);
 
         mockMvc.perform(patch("/api/v1/devices/{id}", device.getId()).contentType(MediaType.APPLICATION_JSON)
@@ -192,6 +190,67 @@ class DeviceControllerTests {
                                 {"name": "Other"}
                                 """))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void patchReturns404ForUnknownDevice() throws Exception {
+        mockMvc.perform(patch("/api/v1/devices/{id}", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name": "Pixel"}
+                                """))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void putReplacesEveryField() throws Exception {
+        Device device = save("Pixel", "Google", DeviceState.AVAILABLE);
+
+        mockMvc.perform(put("/api/v1/devices/{id}", device.getId()).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name": "Galaxy", "brand": "Samsung", "state": "INACTIVE"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Galaxy"))
+                .andExpect(jsonPath("$.brand").value("Samsung"))
+                .andExpect(jsonPath("$.state").value("INACTIVE"))
+                .andExpect(jsonPath("$.id").value(device.getId().toString()));
+    }
+
+    @Test
+    void putIsIdempotent() throws Exception {
+        Device device = save("Pixel", "Google", DeviceState.AVAILABLE);
+        String body = """
+                {"name": "Galaxy", "brand": "Samsung", "state": "INACTIVE"}
+                """;
+
+        mockMvc.perform(put("/api/v1/devices/{id}", device.getId()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk());
+        mockMvc.perform(put("/api/v1/devices/{id}", device.getId()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Galaxy"));
+    }
+
+    @Test
+    void putCannotChangeNameOfDeviceInUse() throws Exception {
+        Device device = save("Pixel", "Google", DeviceState.IN_USE);
+
+        mockMvc.perform(put("/api/v1/devices/{id}", device.getId()).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name": "Other", "brand": "Google", "state": "IN_USE"}
+                                """))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void putCanReleaseADeviceInUse() throws Exception {
+        Device device = save("Pixel", "Google", DeviceState.IN_USE);
+
+        mockMvc.perform(put("/api/v1/devices/{id}", device.getId()).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name": "Pixel", "brand": "Google", "state": "AVAILABLE"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("AVAILABLE"));
     }
 
     // Delete Tests
@@ -220,11 +279,6 @@ class DeviceControllerTests {
     }
 
     private Device save(String name, String brand, DeviceState state) {
-        return repository.save(Device.builder()
-                .name(name)
-                .brand(brand)
-                .state(state)
-                .creationTime(Instant.now())
-                .build());
+        return repository.save(Device.create(name, brand, state));
     }
 }
